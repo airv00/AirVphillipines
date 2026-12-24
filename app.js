@@ -1,4 +1,3 @@
-
 import { auth, db } from "./firebase.js";
 
 import {
@@ -14,8 +13,8 @@ import {
   getDoc,
   getDocs,
   addDoc,
+  setDoc,
   updateDoc,
-  deleteDoc,
   query,
   where,
   orderBy,
@@ -26,34 +25,28 @@ import {
 let currentUser = null;
 let currentRole = "customer";
 let selectedPackage = null;
+let destinationCache = [];
 
 const $ = id => document.getElementById(id);
 
-// REGISTER
 $("registerBtn").onclick = async () => {
-  try {
-    const credential =
-  await createUserWithEmailAndPassword(
-    auth,
-    email,
-    password
-  );
+  const name = $("name").value.trim();
+  const email = $("email").value.trim();
+  const password = $("password").value;
 
+  try {
     if (!name || !email || password.length < 6) {
-      throw new Error("Enter your name, email and a password of at least 6 characters.");
+      throw new Error("Enter your name, email, and a password of at least 6 characters.");
     }
 
-    const credential = await createUserWithEmailAndPassword(
-      auth, email, password
-    );
-
+    const credential = await createUserWithEmailAndPassword(auth, email, password);
     await setDoc(doc(db, "users", credential.user.uid), {
-  uid: credential.user.uid,
-  fullName: name,
-  email,
-  role: "customer",
-  createdAt: serverTimestamp()
-});
+      uid: credential.user.uid,
+      fullName: name,
+      email,
+      role: "customer",
+      createdAt: serverTimestamp()
+    });
 
     $("authMessage").textContent = "Registration successful!";
   } catch (error) {
@@ -61,25 +54,21 @@ $("registerBtn").onclick = async () => {
   }
 };
 
-const profileRef = doc(db, "users", user.uid);
-const profileSnapshot = await getDoc(profileRef);
+$("loginBtn").onclick = async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
 
-if (!profileSnapshot.exists()) {
-  throw new Error("User profile not found.");
-}
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (error) {
+    $("authMessage").textContent = error.message;
+  }
+};
 
-const profile = profileSnapshot.data();
-currentRole = profile.role || "customer";
-
-$("welcome").textContent = "Welcome, " + profile.fullName;
-
-// LOGOUT
 $("logoutBtn").onclick = () => signOut(auth);
 
-// AUTHENTICATION STATE
 onAuthStateChanged(auth, async user => {
   currentUser = user;
-
   $("authPanel").classList.toggle("hidden", !!user);
   $("userPanel").classList.toggle("hidden", !user);
 
@@ -94,53 +83,34 @@ onAuthStateChanged(auth, async user => {
   }
 
   try {
-    const q = query(
-      collection(db, "users"),
-      where("uid", "==", user.uid)
-    );
+    const profileSnapshot = await getDoc(doc(db, "users", user.uid));
+    if (!profileSnapshot.exists()) {
+      throw new Error("User profile not found.");
+    }
 
-    const result = await getDocs(q);
-
-    if (result.empty) throw new Error("User profile not found.");
-
-    currentRole = result.docs[0].data().role || "customer";
-
-    $("welcome").textContent =
-      "Welcome, " + result.docs[0].data().fullName;
-
-    $("adminPanel").classList.toggle(
-      "hidden", currentRole !== "admin"
-    );
+    const profile = profileSnapshot.data();
+    currentRole = profile.role || "customer";
+    $("welcome").textContent = `Welcome, ${profile.fullName}`;
+    $("adminPanel").classList.toggle("hidden", currentRole !== "admin");
 
     await loadDestinations();
     await loadMyBookings();
-
-    if (currentRole === "admin") {
-      await loadAllBookings();
-    }
+    if (currentRole === "admin") await loadAllBookings();
   } catch (error) {
     console.error(error);
     $("welcome").textContent = "Unable to load your profile.";
   }
 });
 
-// LOAD DESTINATIONS
-let destinationCache = [];
-
 async function loadDestinations() {
   const container = $("destinations");
-  container.innerHTML = "Loading destinations...";
+  container.textContent = "Loading destinations...";
 
   try {
-    const snapshot = await getDocs(
-      collection(db, "destinations")
-    );
-
-    destinationCache = snapshot.docs.map(d => ({
-      id: d.id,
-      ...d.data()
-    })).filter(d => d.status === "active");
-
+    const snapshot = await getDocs(collection(db, "destinations"));
+    destinationCache = snapshot.docs
+      .map(destination => ({ id: destination.id, ...destination.data() }))
+      .filter(destination => destination.status === "active");
     renderDestinations(destinationCache);
   } catch (error) {
     container.textContent = error.message;
@@ -165,12 +135,11 @@ function renderDestinations(items) {
     location.textContent = place.location;
 
     const price = document.createElement("p");
-    price.textContent = "Price: ₱" + place.price;
+    price.textContent = `Price: ₱${place.price}`;
 
     const button = document.createElement("button");
     button.textContent = "Book Now";
     button.disabled = place.availableSlots <= 0;
-
     button.onclick = () => {
       if (!currentUser) {
         alert("Please login first.");
@@ -178,13 +147,10 @@ function renderDestinations(items) {
       }
 
       selectedPackage = place;
-
       $("selectedDestination").textContent =
-        place.name + " - ₱" + place.price + " per person";
-
+        `${place.name} - ₱${place.price} per person`;
       $("bookingPanel").classList.remove("hidden");
-      $("travelDate").min =
-        new Date().toISOString().split("T")[0];
+      $("travelDate").min = new Date().toISOString().split("T")[0];
     };
 
     card.append(image, title, location, price, button);
@@ -192,17 +158,14 @@ function renderDestinations(items) {
   });
 }
 
-// SEARCH DESTINATIONS
 $("searchInput").addEventListener("input", event => {
   const keyword = event.target.value.toLowerCase();
-
   renderDestinations(destinationCache.filter(place =>
     (place.name || "").toLowerCase().includes(keyword) ||
     (place.location || "").toLowerCase().includes(keyword)
   ));
 });
 
-// CREATE BOOKING
 $("confirmBooking").onclick = async () => {
   if (!currentUser || !selectedPackage) return;
 
@@ -220,41 +183,25 @@ $("confirmBooking").onclick = async () => {
   }
 
   try {
-    const profileQuery = query(
-      collection(db, "users"),
-      where("uid", "==", currentUser.uid)
-    );
+    const profileSnapshot = await getDoc(doc(db, "users", currentUser.uid));
+    if (!profileSnapshot.exists()) throw new Error("Profile not found.");
 
-    const profileSnapshot = await getDocs(profileQuery);
-
-    if (profileSnapshot.empty) throw new Error("Profile not found.");
-
-    const profile = profileSnapshot.docs[0].data();
-
-    const destinationRef = doc(
-      db, "destinations", selectedPackage.id
-    );
-
+    const profile = profileSnapshot.data();
+    const destinationRef = doc(db, "destinations", selectedPackage.id);
     const bookingRef = doc(collection(db, "bookings"));
 
     await runTransaction(db, async transaction => {
       const destination = await transaction.get(destinationRef);
-
-      if (!destination.exists()) {
-        throw new Error("Destination no longer exists.");
-      }
+      if (!destination.exists()) throw new Error("Destination no longer exists.");
 
       const data = destination.data();
-
-      if (data.status !== "active" ||
-          data.availableSlots < travelers) {
+      if (data.status !== "active" || data.availableSlots < travelers) {
         throw new Error("Not enough available slots.");
       }
 
       transaction.update(destinationRef, {
         availableSlots: data.availableSlots - travelers
       });
-
       transaction.set(bookingRef, {
         userId: currentUser.uid,
         destinationId: selectedPackage.id,
@@ -271,18 +218,14 @@ $("confirmBooking").onclick = async () => {
 
     $("bookingMessage").textContent =
       "Booking submitted successfully! Awaiting confirmation.";
-
     $("bookingPanel").classList.add("hidden");
-
     await loadDestinations();
     await loadMyBookings();
-
   } catch (error) {
     $("bookingMessage").textContent = error.message;
   }
 };
 
-// LOAD CUSTOMER BOOKINGS
 async function loadMyBookings() {
   if (!currentUser) return;
 
@@ -291,28 +234,22 @@ async function loadMyBookings() {
     where("userId", "==", currentUser.uid),
     orderBy("createdAt", "desc")
   );
-
   const snapshot = await getDocs(q);
-
   $("myBookings").innerHTML = "";
 
-  snapshot.forEach(d => {
-    const booking = d.data();
+  snapshot.forEach(snapshotDoc => {
+    const booking = snapshotDoc.data();
     const card = document.createElement("div");
     card.className = "booking";
-
     const details = document.createElement("p");
     details.textContent =
       `${booking.destinationName} | ${booking.travelDate} | ₱${booking.totalPrice} | ${booking.status}`;
-
     card.appendChild(details);
 
     if (booking.status === "pending") {
       const cancel = document.createElement("button");
       cancel.textContent = "Cancel Booking";
-
-      cancel.onclick = () => cancelBooking(d.id, booking);
-
+      cancel.onclick = () => cancelBooking(snapshotDoc.id, booking);
       card.appendChild(cancel);
     }
 
@@ -320,15 +257,11 @@ async function loadMyBookings() {
   });
 }
 
-// CANCEL BOOKING
 async function cancelBooking(id, booking) {
   try {
     await runTransaction(db, async transaction => {
       const bookingRef = doc(db, "bookings", id);
-      const destinationRef = doc(
-        db, "destinations", booking.destinationId
-      );
-
+      const destinationRef = doc(db, "destinations", booking.destinationId);
       const bookingSnap = await transaction.get(bookingRef);
       const destinationSnap = await transaction.get(destinationRef);
 
@@ -338,28 +271,22 @@ async function cancelBooking(id, booking) {
         throw new Error("This booking cannot be cancelled.");
       }
 
-      transaction.update(bookingRef, {
-        status: "cancelled"
-      });
-
+      transaction.update(bookingRef, { status: "cancelled" });
       if (destinationSnap.exists()) {
         transaction.update(destinationRef, {
           availableSlots:
-            destinationSnap.data().availableSlots +
-            booking.numberOfTravelers
+            destinationSnap.data().availableSlots + booking.numberOfTravelers
         });
       }
     });
 
     await loadMyBookings();
     await loadDestinations();
-
   } catch (error) {
     alert(error.message);
   }
 }
 
-// ADMIN: ADD DESTINATION
 $("addPackage").onclick = async () => {
   if (currentRole !== "admin") return;
 
@@ -387,49 +314,34 @@ $("addPackage").onclick = async () => {
     });
 
     alert("Destination added!");
-
     await loadDestinations();
-
   } catch (error) {
     alert(error.message);
   }
 };
 
-// ADMIN: LOAD ALL BOOKINGS
 async function loadAllBookings() {
   if (currentRole !== "admin") return;
-
-  const snapshot = await getDocs(
-    collection(db, "bookings")
-  );
-
+  const snapshot = await getDocs(collection(db, "bookings"));
   $("allBookings").innerHTML = "";
 
-  snapshot.forEach(d => {
-    const booking = d.data();
-
+  snapshot.forEach(snapshotDoc => {
+    const booking = snapshotDoc.data();
     const card = document.createElement("div");
     card.className = "booking";
-
     const details = document.createElement("p");
     details.textContent =
       `${booking.customerName} - ${booking.destinationName} - ${booking.status}`;
-
     card.appendChild(details);
 
     if (booking.status === "pending") {
       ["confirmed", "rejected"].forEach(status => {
         const button = document.createElement("button");
         button.textContent = status;
-
         button.onclick = async () => {
-          await updateDoc(doc(db, "bookings", d.id), {
-            status
-          });
-
+          await updateDoc(doc(db, "bookings", snapshotDoc.id), { status });
           await loadAllBookings();
         };
-
         card.appendChild(button);
       });
     }
