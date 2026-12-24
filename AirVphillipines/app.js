@@ -157,6 +157,8 @@ function renderDestinations(items) {
     const image = document.createElement("img");
     image.src = place.image || "";
     image.alt = place.name || "Destination";
+    image.width = 800;
+    image.height = 450;
 
     const title = document.createElement("h3");
     title.textContent = place.name;
