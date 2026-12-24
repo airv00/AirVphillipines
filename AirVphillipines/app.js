@@ -32,9 +32,12 @@ const $ = id => document.getElementById(id);
 // REGISTER
 $("registerBtn").onclick = async () => {
   try {
-    const name = $("name").value.trim();
-    const email = $("email").value.trim();
-    const password = $("password").value;
+    const credential =
+  await createUserWithEmailAndPassword(
+    auth,
+    email,
+    password
+  );
 
     if (!name || !email || password.length < 6) {
       throw new Error("Enter your name, email and a password of at least 6 characters.");
