@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Travel Booking System</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f4f7fb;
+      color: #222;
+    }
+
+    header {
+      background: #0879c9;
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .panel, .destination, .booking {
+      background: white;
+      padding: 20px;
+      margin: 15px 0;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px #0001;
+    }
+
+    input, button {
+      padding: 12px;
+      margin: 5px 0;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    button {
+      background: #0879c9;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #055c99;
+    }
+
+    img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Explore & Travel</h1>
+  <p>Discover your next adventure</p>
+</header>
+
+<main>
+
+  <section class="panel" id="authPanel">
+    <h2>Login / Register</h2>
+
+    <input id="name" placeholder="Full Name">
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+
+    <button id="registerBtn">Register</button>
+    <button id="loginBtn">Login</button>
+
+    <p id="authMessage"></p>
+  </section>
+
+  <section class="panel hidden" id="userPanel">
+    <h2 id="welcome"></h2>
+    <button id="logoutBtn">Logout</button>
+  </section>
+
+  <section>
+    <h2>Available Destinations</h2>
+    <input id="searchInput" placeholder="Search destinations...">
+    <div id="destinations"></div>
+  </section>
+
+  <section class="panel hidden" id="bookingPanel">
+    <h2>Book Your Trip</h2>
+    <p id="selectedDestination"></p>
+
+    <input id="travelDate" type="date">
+    <input id="travelers" type="number"
+           min="1" value="1"
+           placeholder="Number of travelers">
+
+    <button id="confirmBooking">Submit Booking</button>
+    <p id="bookingMessage"></p>
+  </section>
+
+  <section>
+    <h2>My Bookings</h2>
+    <div id="myBookings"></div>
+  </section>
+
+  <section class="panel hidden" id="adminPanel">
+    <h2>Admin Dashboard</h2>
+
+    <input id="packageName" placeholder="Destination Name">
+    <input id="packageLocation" placeholder="Location">
+    <input id="packagePrice" type="number" placeholder="Price">
+    <input id="packageSlots" type="number" placeholder="Available Slots">
+    <input id="packageImage" placeholder="Image URL">
+
+    <button id="addPackage">Add Destination</button>
+
+    <h3>Manage All Bookings</h3>
+    <div id="allBookings"></div>
+  </section>
+
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
