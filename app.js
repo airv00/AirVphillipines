@@ -44,13 +44,13 @@ $("registerBtn").onclick = async () => {
       auth, email, password
     );
 
-    await addDoc(collection(db, "users"), {
-      uid: credential.user.uid,
-      fullName: name,
-      email,
-      role: "customer",
-      createdAt: serverTimestamp()
-    });
+    await setDoc(doc(db, "users", credential.user.uid), {
+  uid: credential.user.uid,
+  fullName: name,
+  email,
+  role: "customer",
+  createdAt: serverTimestamp()
+});
 
     $("authMessage").textContent = "Registration successful!";
   } catch (error) {
@@ -58,18 +58,17 @@ $("registerBtn").onclick = async () => {
   }
 };
 
-// LOGIN
-$("loginBtn").onclick = async () => {
-  try {
-    await signInWithEmailAndPassword(
-      auth,
-      $("email").value.trim(),
-      $("password").value
-    );
-  } catch (error) {
-    $("authMessage").textContent = error.message;
-  }
-};
+const profileRef = doc(db, "users", user.uid);
+const profileSnapshot = await getDoc(profileRef);
+
+if (!profileSnapshot.exists()) {
+  throw new Error("User profile not found.");
+}
+
+const profile = profileSnapshot.data();
+currentRole = profile.role || "customer";
+
+$("welcome").textContent = "Welcome, " + profile.fullName;
 
 // LOGOUT
 $("logoutBtn").onclick = () => signOut(auth);
